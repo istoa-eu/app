@@ -1,8 +1,8 @@
 'From Cuis7.9 [latest update: #8266] on 18 October 2026 at 4:02:49 pm'!
 'Description '!
-!provides: 'DKM-History-Timeline' 1 26!
-!requires: 'UI-Widgets' 1 75 nil!
-!requires: 'DKM-Core' 1 17 nil!
+!provides: 'DKM-History-Timeline' '1.26.0'!
+!requires: 'UI-Widgets' '1.75.0' '1.*.*'!
+!requires: 'DKM-Core' '1.17.0' '1.*.*'!
 SystemOrganization addCategory: #'DKM-History-Timeline'!
 
 

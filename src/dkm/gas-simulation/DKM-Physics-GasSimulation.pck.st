@@ -1,7 +1,7 @@
 'From Cuis7.9 [latest update: #8266] on 7 October 2026 at 5:21:32 pm'!
 'Description '!
-!provides: 'DKM-Physics-GasSimulation' 1 41!
-!requires: 'DKM-Core' 1 17 nil!
+!provides: 'DKM-Physics-GasSimulation' '1.41.0'!
+!requires: 'DKM-Core' '1.17.0' '1.*.*'!
 SystemOrganization addCategory: #'DKM-Physics-GasSimulation'!
 
 

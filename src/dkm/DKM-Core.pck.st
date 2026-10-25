@@ -1,6 +1,6 @@
 'From Cuis7.9 [latest update: #8266] on 20 October 2026 at 11:07:30 pm'!
 'Description '!
-!provides: 'DKM-Core' 1 25!
+!provides: 'DKM-Core' '1.25.0'!
 SystemOrganization addCategory: #'DKM-Core'!
 
 

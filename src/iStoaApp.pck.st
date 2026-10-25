@@ -1,11 +1,11 @@
 'From Cuis7.9 [latest update: #8266] on 20 October 2026 at 5:30:33 pm'!
 'Description '!
-!provides: 'iStoaApp' 1 21!
-!requires: 'DKM-Physics-GasSimulation' 1 33 nil!
-!requires: 'DKM-Math-Geometry' 1 3 nil!
-!requires: 'DKM-Misc-ConceptMap' 1 12 nil!
-!requires: 'Commander' 1 9 nil!
-!requires: 'DKM-History-Timeline' 1 6 nil!
+!provides: 'iStoaApp' '1.21.0'!
+!requires: 'DKM-Physics-GasSimulation' '1.33.0' '1.*.*'!
+!requires: 'DKM-Math-Geometry' '1.3.0' '1.*.*'!
+!requires: 'DKM-Misc-ConceptMap' '1.12.0' '1.*.*'!
+!requires: 'Commander' '1.9.0' '1.*.*'!
+!requires: 'DKM-History-Timeline' '1.6.0' '1.*.*'!
 SystemOrganization addCategory: #iStoaApp!
 
 

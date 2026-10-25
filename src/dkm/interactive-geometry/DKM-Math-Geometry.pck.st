@@ -1,9 +1,9 @@
 'From Cuis7.9 [latest update: #8160] on 8 September 2026 at 9:05:09 pm'!
 'Description '!
-!provides: 'DKM-Math-Geometry' 1 18!
-!requires: 'DrGeoCore' 1 72 nil!
-!requires: 'DKM-Core' 1 17 nil!
-!requires: 'DrGeoFrench' 1 23 nil!
+!provides: 'DKM-Math-Geometry' '1.18.0'!
+!requires: 'DrGeoCore' '1.72.0' '1.*.*'!
+!requires: 'DKM-Core' '1.17.0' '1.*.*'!
+!requires: 'DrGeoFrench' '1.23.0' '1.*.*'!
 SystemOrganization addCategory: #'DKM-Math-Geometry'!
 
 
