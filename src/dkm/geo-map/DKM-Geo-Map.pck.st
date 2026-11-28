@@ -1,0 +1,814 @@
+'From Cuis7.9 [latest update: #8395] on 29 November 2026 at 12:08:04 am'!
+'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
+!provides: 'DKM-Geo-Map' '1.0.0'!
+!requires: 'UI-Widgets' '1.75.0' '1.*.*'!
+!requires: 'DKM-Core' '1.25.0' '1.*.*'!
+!requires: 'JSON' '1.0.0' '1.*.*'!
+SystemOrganization addCategory: #'DKM-Geo-Map-Test'!
+SystemOrganization addCategory: #'DKM-Geo-Map'!
+
+
+!classDefinition: #GeoMap category: #'DKM-Geo-Map'!
+DKMCanvasPresenter subclass: #GeoMap
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMap class' category: #'DKM-Geo-Map'!
+GeoMap class
+	instanceVariableNames: ''!
+
+!classDefinition: #GeoMapLayer category: #'DKM-Geo-Map'!
+Object subclass: #GeoMapLayer
+	instanceVariableNames: ''
+	classVariableNames: 'Layers'
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMapLayer class' category: #'DKM-Geo-Map'!
+GeoMapLayer class
+	instanceVariableNames: ''!
+
+!classDefinition: #GeoMapPlace category: #'DKM-Geo-Map'!
+Object subclass: #GeoMapPlace
+	instanceVariableNames: 'name latitude longitude'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMapPlace class' category: #'DKM-Geo-Map'!
+GeoMapPlace class
+	instanceVariableNames: ''!
+
+!classDefinition: #GeoMapService category: #'DKM-Geo-Map'!
+Object subclass: #GeoMapService
+	instanceVariableNames: ''
+	classVariableNames: 'TileCache'
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMapService class' category: #'DKM-Geo-Map'!
+GeoMapService class
+	instanceVariableNames: ''!
+
+!classDefinition: #GeoMapModel category: #'DKM-Geo-Map'!
+DKMCanvasModel subclass: #GeoMapModel
+	instanceVariableNames: 'places layer zoom center'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMapModel class' category: #'DKM-Geo-Map'!
+GeoMapModel class
+	instanceVariableNames: ''!
+
+!classDefinition: #GeoMapCanvas category: #'DKM-Geo-Map'!
+DKMCanvas subclass: #GeoMapCanvas
+	instanceVariableNames: 'markerFont scaledTileCache cacheScale viewScale'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMapCanvas class' category: #'DKM-Geo-Map'!
+GeoMapCanvas class
+	instanceVariableNames: ''!
+
+!classDefinition: #GeoMapScaleBar category: #'DKM-Geo-Map'!
+BoxMorph subclass: #GeoMapScaleBar
+	instanceVariableNames: ''
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMapScaleBar class' category: #'DKM-Geo-Map'!
+GeoMapScaleBar class
+	instanceVariableNames: ''!
+
+!classDefinition: #GeoMapView category: #'DKM-Geo-Map'!
+DKMCanvasView subclass: #GeoMapView
+	instanceVariableNames: 'scaleBar'
+	classVariableNames: ''
+	poolDictionaries: ''
+	category: 'DKM-Geo-Map'!
+!classDefinition: 'GeoMapView class' category: #'DKM-Geo-Map'!
+GeoMapView class
+	instanceVariableNames: ''!
+
+
+!GeoMap commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+The presenter of a geographic map DKM.
+
+Instance creation and DSL script:
+
+	GeoMap title: ''Carte de France'' ::
+		layer: #topographic;
+		addPlace: ''Paris'';
+		addPlace: ''Lyon'';
+		addPlace: ''Marseille'';
+		addPlace: ''Bordeaux'' at: 44.84 @ -0.58;
+		view
+
+At opening, the map is automatically scaled and centered to cover all the designated places.
+
+The map is rendered with OpenStreetMap tiles. Named places are geocoded with the Nominatim service, or can be given explicit coordinates with #addPlace:at: (latitude@longitude).!
+
+!GeoMapLayer commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+Registry of the tile layers. Class side holds a Dictionary mapping a layer Symbol to an Array (urlTemplate attribution). The urlTemplate contains the {z} {x} {y} placeholders of the slippy map tilenames convention.!
+
+!GeoMapPlace commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+A named place on the map, with latitude and longitude in degrees (may be nil when not geocoded).!
+
+!GeoMapService commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+Class side services: geocoding place names with Nominatim (OpenStreetMap) and fetching/caching map tiles.!
+
+!GeoMapModel commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+Model of a geographic map.
+- places: a collection of GeoMapPlace
+- layer: a Symbol designating the tile layer (#urban #topographic #satellite #humanitarian #historical or a custom registered one)
+- zoom: the OSM zoom level (integer)
+- center: latitude@longitude Point at the center of the map, or nil to compute it from the places!
+
+!GeoMapCanvas commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+The canvas where the map is drawn: OSM tiles, place markers and the title. Its extent covers the whole world at the model zoom level (Web Mercator projection, 256 pixels tiles).!
+
+!GeoMapScaleBar commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+A widget drawn on top of the view, in its bottom left corner. It draws a scale bar with a round length (100 m, 1 km...) computed from the model zoom, the center latitude and the canvas scale, along with the tile layer attribution.!
+
+!GeoMapView commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+The view: a pannable/zoomable canvas plus a scale bar widget in the bottom left corner.!
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+addPlace: aName
+	"Geocode the place name with Nominatim, then add it"
+	^ self addPlace: aName at: (GeoMapService geocode: aName)! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+addPlace: aName at: aPoint
+	"aPoint is latitude@longitude in degrees. Use nil when the place could not be geocoded"
+	| place |
+	place := GeoMapPlace named: aName at: aPoint.
+	model addPlace: place.
+	self refresh.
+	^ place! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+center: aPoint
+	"Set the map center, aPoint is latitude@longitude in degrees"
+	model center: aPoint.
+	^ self! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+centerOn: aName
+	"Geocode aName and center the map on it"
+	| location |
+	location := GeoMapService geocode: aName.
+	location ifNotNil: [model center: location].
+	^ self! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+layer: aSymbol
+	"Set the tile layer, e.g. #urban #topographic #satellite #humanitarian #historical"
+	model layer: aSymbol.
+	self refresh.
+	^ self! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+layer: aSymbol url: aTemplate attribution: anAttribution
+	"Register a custom tile layer then use it. aTemplate contains {z} {x} {y} placeholders"
+	GeoMapLayer register: aSymbol url: aTemplate attribution: anAttribution.
+	^ self layer: aSymbol! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+view
+	view canvas updateCanvas.
+	^ super view! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+zoom: anInteger
+	"Set the OSM zoom level"
+	model zoom: anInteger.
+	view canvas updateCanvas.
+	^ self! !
+
+!GeoMap methodsFor: 'private' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+refresh
+	view canvas redrawNeeded.
+	view scaleBar ifNotNil: [:bar | bar redrawNeeded]! !
+
+!GeoMap methodsFor: 'callback ui' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+maxZoom
+	^ 19! !
+
+!GeoMap methodsFor: 'callback ui' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+moveOXAction: increment
+	"Horizontal wheel: pan the map left/right. increment is already a pixel delta
+	(WheelMorph sends cursor delta * factor), so pan 1:1, the map follows the wheel."
+	self panByLocalDelta: increment @ 0! !
+
+!GeoMap methodsFor: 'callback ui' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+moveOYAction: increment
+	"Vertical wheel: pan the map up/down. increment is already a pixel delta, pan 1:1."
+	self panByLocalDelta: 0 @ increment! !
+
+!GeoMap methodsFor: 'callback ui' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+panByLocalDelta: aPoint
+	"Pan the map: aPoint is a drag delta in canvas local (screen) coordinates, the map content
+	follows the mouse. In viewport drawing local = (world - centerWorld) * scale + extent/2,
+	so a local delta corresponds to the world delta aPoint / scale."
+	model panByWorldDelta: (aPoint / view canvas viewScale) negated.
+	view canvas redrawNeeded! !
+
+!GeoMap methodsFor: 'callback ui' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+zoomAction: increment at: referencePoint
+	"Zoom the map: scale smoothly in [1, 2), and when the scale crosses a power-of-two boundary,
+	change the OSM tile level (model zoom) so that fresh tiles are fetched at the new level.
+	The scale never goes below 1 on the way out: tiles are therefore never shrunk for display
+	(over-zoomed tiles look bad when de-zoomed), only magnified. The world point under
+	referencePoint is kept fixed on screen by adjusting the model center (the canvas itself
+	stays at 0@0 with a fixed extent: a viewport)."
+	| canvas vpExtent oldScale oldZoom newScale newZoom worldPoint factor cwNew |
+	canvas := view canvas.
+	vpExtent := canvas morphExtent.
+	oldScale := canvas viewScale.
+	oldZoom := model zoom.
+	newScale := oldScale - increment.
+	newZoom := oldZoom.
+	[newScale >= 2 and: [newZoom < self maxZoom]] whileTrue: [
+		newZoom := newZoom + 1.
+		newScale := newScale / 2].
+	[newScale < 1 and: [newZoom > 0]] whileTrue: [
+		newZoom := newZoom - 1.
+		newScale := newScale * 2].
+	"world point (old-zoom pixels) under referencePoint (container coords):
+	local = (world - cw) * scale + extent/2, so world = cw + (referencePoint - extent/2) / scale"
+	worldPoint := model projectCenter + ((referencePoint - (vpExtent / 2)) / oldScale).
+	newZoom = oldZoom ifFalse: [
+		factor := 2 raisedTo: (newZoom - oldZoom).
+		worldPoint := worldPoint * factor.
+		model zoom: newZoom].
+	canvas viewScale: newScale.
+	"new model center so that worldPoint (new zoom) stays under referencePoint: cw = w - (q - extent/2)/scale"
+	cwNew := worldPoint - ((referencePoint - (vpExtent / 2)) / newScale).
+	model panToWorldCenter: cwNew.
+	canvas redrawNeeded.
+	view scaleBar ifNotNil: [:bar | bar redrawNeeded]! !
+
+!GeoMap methodsFor: 'fitting' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+fitMaxZoom
+	"Highest OSM zoom level used when auto-fitting the map to the places at opening"
+	^ 16! !
+
+!GeoMap methodsFor: 'fitting' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+fitToPlaces
+	"Auto-fit at opening: choose the largest OSM zoom level at which the bounding box of all
+	the located places fits in the canvas viewport (with a margin), then center the map on it."
+	| located extent margin bestZoom bounds centerWorld worldSize half |
+	located := model places select: [:each | each hasCoordinates].
+	located isEmpty ifTrue: [^ self].
+	extent := view canvas morphExtent.
+	(extent x > 0 and: [extent y > 0]) ifFalse: [^ self].
+	margin := 30.
+	bestZoom := 0.
+	0 to: self fitMaxZoom do: [:z |
+		bounds := model worldBoundsOf: located atZoom: z.
+		((bounds width <= (extent x - (2 * margin))) and: [bounds height <= (extent y - (2 * margin))])
+			ifTrue: [bestZoom := z]].
+	model zoom: bestZoom.
+	view canvas viewScale: 1.
+	bounds := model worldBoundsOf: located atZoom: bestZoom.
+	centerWorld := bounds center.
+	"clamp the center so the viewport stays inside the world (world is worldSize @ worldSize pixels)"
+	worldSize := model worldSize.
+	half := extent / 2.
+	centerWorld := ((worldSize > extent x
+		ifTrue: [(centerWorld x max: half x) min: (worldSize - half x)]
+		ifFalse: [worldSize / 2])
+		@ (worldSize > extent y
+			ifTrue: [(centerWorld y max: half y) min: (worldSize - half y)]
+			ifFalse: [worldSize / 2])).
+	model panToWorldCenter: centerWorld.
+	view canvas redrawNeeded.
+	view scaleBar ifNotNil: [:bar | bar redrawNeeded].
+	^ self! !
+
+!GeoMap methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+initialize
+	super initialize.
+	model := GeoMapModel new.
+	view := GeoMapView presenter: self! !
+
+!GeoMap methodsFor: 'menu actions' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+useSatelliteLayer
+	self layer: #satellite! !
+
+!GeoMap methodsFor: 'menu actions' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+useTopographicLayer
+	self layer: #topographic! !
+
+!GeoMap methodsFor: 'menu actions' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+useUrbanLayer
+	self layer: #urban! !
+
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+codeSample
+	^ 'GeoMap title: ''Carte de France'' ::
+	layer: #topographic;
+	addPlace: ''Paris'';
+	addPlace: ''Lyon'';
+	addPlace: ''Marseille'';
+	addPlace: ''Bordeaux'' at: 44.84 @ -0.58;
+	view
+"At opening, the map automatically fits all the places in the view."'! !
+
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+description
+	^ 'Display a geographic map of a zone rendered with OpenStreetMap tiles, with named places marked on it, a selectable tile layer (urban, topographic, satellite...) and a scale bar.' translated! !
+
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+menu: menuBuilder
+	<geoMap>
+	menuBuilder model: menuBuilder model presenter.
+	menuBuilder newEntry: #urban ::
+		label: 'Urban layer (OpenStreetMap)' translated;
+		selector: #useUrbanLayer;
+		order: 10.
+	menuBuilder newEntry: #topographic ::
+		label: 'Topographic layer' translated;
+		selector: #useTopographicLayer;
+		order: 20.
+	menuBuilder newEntry: #satellite ::
+		label: 'Satellite layer' translated;
+		selector: #useSatelliteLayer;
+		order: 30! !
+
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+pragmaMenu
+	^ #geoMap! !
+
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+svgIcon
+	^ '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M192 0C86 0 0 86 0 192c0 77.4 27 99 172.3 309.7 9.5 13.8 29.9 13.8 39.4 0C357 291 384 269.4 384 192 384 86 298 0 192 0zm0 272c-44.2 0-80-35.8-80-80s35.8-80 80-80 80 35.8 80 80-35.8 80-80 80z"/></svg>'! !
+
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+title
+	^ 'Geo map' translated! !
+
+!GeoMap class methodsFor: 'AI' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+codeSampleForAI
+	^ '| myMap |
+myMap := GeoMap title: ''Carte de France''.
+myMap
+	layer: #urban;          " tile layer: #urban #topographic #satellite #humanitarian #historical, or a custom one "
+	zoom: 6;               " OSM zoom level, integer "
+	addPlace: ''Paris'';   " geocoded with OpenStreetMap Nominatim "
+	addPlace: ''Lyon'' at: 45.76 @ 4.83;  " or explicit latitude@longitude "
+	centerOn: ''France''.
+myMap view'
+! !
+
+!GeoMapLayer class methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+initialize
+	Layers := Dictionary new.
+	self registerDefaults! !
+
+!GeoMapLayer class methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+registerDefaults
+	self
+		register: #urban
+			url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+			attribution: '© OpenStreetMap contributors';
+		register: #topographic
+			url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png'
+			attribution: '© OpenTopoMap (CC-BY-SA)';
+		register: #satellite
+			url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+			attribution: '© Esri, Maxar, Earthstar Geographics';
+		register: #humanitarian
+			url: 'https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'
+			attribution: '© Humanitarian OpenStreetMap Team';
+		register: #historical
+			url: 'https://tiles.openhistoricalmap.org/ohm/{z}/{x}/{y}.png'
+			attribution: '© OpenHistoricalMap contributors'! !
+
+!GeoMapLayer class methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+layers
+	^ Layers ifNil: [
+		Layers := Dictionary new.
+		self registerDefaults.
+		Layers]! !
+
+!GeoMapLayer class methodsFor: 'registering' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+register: aSymbol url: aTemplate attribution: aString
+	self layers at: aSymbol put: (Array with: aTemplate with: aString)! !
+
+!GeoMapLayer class methodsFor: 'queries' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+attributionFor: aSymbol
+	^ (self layers at: aSymbol ifAbsent: [^ nil]) second! !
+
+!GeoMapLayer class methodsFor: 'queries' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+tileUrlForLayer: aSymbol zoom: z x: x y: y
+	| template |
+	template := self urlTemplateFor: aSymbol.
+	^ template ifNil: [nil] ifNotNil: [
+		((template
+			copyReplaceAll: '{z}' with: z printString)
+				copyReplaceAll: '{x}' with: x printString)
+				copyReplaceAll: '{y}' with: y printString]! !
+
+!GeoMapLayer class methodsFor: 'queries' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+urlTemplateFor: aSymbol
+	^ (self layers at: aSymbol ifAbsent: [^ nil]) first! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+latitude
+	^ latitude! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+latitude: aNumber
+	latitude := aNumber! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+longitude
+	^ longitude! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+longitude: aNumber
+	longitude := aNumber! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+name
+	^ name! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+name: aString
+	name := aString! !
+
+!GeoMapPlace methodsFor: 'testing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+hasCoordinates
+	^ latitude notNil and: [longitude notNil]! !
+
+!GeoMapPlace methodsFor: 'printing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+balloonText
+	self hasCoordinates
+		ifTrue: [^ name, String lf, latitude printString, ' @ ', longitude printString]
+		ifFalse: [^ name, String lf, 'not geocoded' translated]! !
+
+!GeoMapPlace methodsFor: 'printing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+printOn: aStream
+	aStream nextPutAll: name.
+	self hasCoordinates
+		ifTrue: [aStream nextPutAll: ' ('; print: latitude; nextPut: $@; print: longitude; nextPut: $)]! !
+
+!GeoMapPlace class methodsFor: 'instance creation' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+named: aName at: aPoint
+	"aPoint is latitude@longitude in degrees, or nil"
+	^ self new
+		name: aName;
+		latitude: (aPoint ifNotNil: [aPoint x]);
+		longitude: (aPoint ifNotNil: [aPoint y]);
+		yourself! !
+
+!GeoMapPlace class methodsFor: 'instance creation' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+named: aName latitude: lat longitude: lon
+	^ self new
+		name: aName;
+		latitude: lat;
+		longitude: lon;
+		yourself! !
+
+!GeoMapService class methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+tileCache
+	^ TileCache ifNil: [TileCache := Dictionary new]! !
+
+!GeoMapService class methodsFor: 'geocoding' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+geocode: aName
+	"Answer latitude@longitude of aName using the OpenStreetMap Nominatim service, or nil on failure"
+	| url json |
+	url := 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=', aName percentEscapeUrl.
+	json := [Json readFrom: (self httpGet: url) readStream] on: Error do: [^ nil].
+	(json isEmptyOrNil or: [(json first isKindOf: Dictionary) not]) ifTrue: [^ nil].
+	^ (json first at: 'lat') asNumber @ (json first at: 'lon') asNumber! !
+
+!GeoMapService class methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+fetchTile: aUrl
+	| resp content stream |
+	^ [Form fromUrl: aUrl] on: Error do: [
+		[resp := WebClient httpGet: aUrl.
+		content := resp content.
+		stream := (content asByteArray) readStream binary.
+		PNGReadWriter formFromStream: stream]
+		on: Error do: [nil]]! !
+
+!GeoMapService class methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+tileAtUrl: aUrl
+	"Answer a Form for the tile at aUrl, fetched once and cached. nil on failure"
+	^ self tileCache at: aUrl ifAbsentPut: [self fetchTile: aUrl]! !
+
+!GeoMapService class methodsFor: 'private' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+httpGet: aUrl
+	| content |
+	content := (WebClient httpGet: aUrl) content.
+	^ content asString! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+addPlace: aGeoMapPlace
+	places add: aGeoMapPlace.
+	self triggerEvent: #changedGeoMap.
+	^ aGeoMapPlace! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+center
+	"latitude@longitude Point at the center of the map"
+	^ center ifNil: [self computeCenter]! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+center: aPoint
+	center := aPoint! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+layer
+	^ layer! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+layer: aSymbol
+	layer := aSymbol! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+places
+	^ places! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+zoom
+	^ zoom! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+zoom: anInteger
+	zoom := anInteger! !
+
+!GeoMapModel methodsFor: 'queries' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+computeCenter
+	"Average of the geocoded places, default to the center of France"
+	| located |
+	located := places select: [:each | each hasCoordinates].
+	^ located isEmpty
+		ifTrue: [46.6 @ 2.4]
+		ifFalse: [
+			(located sum: [:each | each latitude]) / located size
+			@ ((located sum: [:each | each longitude]) / located size)]! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+metersPerPixel
+	"Ground resolution at the center latitude and current zoom, in meters per world pixel"
+	^ 156543.03392 * (self center x degreesToRadians cos) / (2 raisedTo: zoom)! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+panByWorldDelta: aPoint
+	"Move the map center by aPoint in world pixels at current zoom"
+	self panToWorldCenter: (self projectCenter + aPoint)! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+panToWorldCenter: aPoint
+	"Set the map center so that world point aPoint (pixels at current zoom) is at the view center"
+	| worldSize clamped |
+	worldSize := self worldSize.
+	clamped := (aPoint max: 0 @ 0) min: worldSize @ worldSize.
+	center := self unproject: clamped.
+	self triggerEvent: #changedGeoMap! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+project: aGeoMapPlace
+	^ self projectLatitude: aGeoMapPlace latitude longitude: aGeoMapPlace longitude! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+projectCenter
+	^ self projectLatitude: self center x longitude: self center y! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+projectLatitude: lat longitude: lon
+	"Web Mercator projection, answer a Point in world pixels at the current zoom"
+	^ self projectLatitude: lat longitude: lon atZoom: zoom! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+projectLatitude: lat longitude: lon atZoom: z
+	"Web Mercator projection, answer a Point in world pixels at zoom z"
+	| worldSize latRad |
+	worldSize := 256 * (2 raisedTo: z).
+	latRad := lat degreesToRadians.
+	^ ((lon + 180) / 360 * worldSize)
+		@ ((1 - ((latRad tan + (latRad cos reciprocal)) ln / Float pi)) / 2 * worldSize)! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+unproject: aPoint
+	"Inverse Web Mercator projection: world pixels at current zoom -> latitude@longitude in degrees"
+	| worldSize n latRad lon |
+	worldSize := self worldSize.
+	lon := aPoint x / worldSize * 360 - 180.
+	n := Float pi - (2 * Float pi * aPoint y / worldSize).
+	latRad := (n sinh) arcTan.
+	^ latRad radiansToDegrees @ lon! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+worldBoundsOf: aCollectionOfPlaces atZoom: z
+	"Bounding box, in world pixels at zoom z, of the given places"
+	^ Rectangle encompassing: (aCollectionOfPlaces collect: [:each |
+		self projectLatitude: each latitude longitude: each longitude atZoom: z])! !
+
+!GeoMapModel methodsFor: 'geometry' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+worldSize
+	"Size in pixels of the whole world at the current zoom (Web Mercator, 256 px tiles)"
+	^ 256 * (2 raisedTo: zoom)! !
+
+!GeoMapModel methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+initialize
+	super initialize.
+	places := OrderedCollection new.
+	layer := #urban.
+	zoom := 5.
+	center := nil! !
+
+!GeoMapCanvas methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+markerFont
+	^ markerFont ifNil: [
+		markerFont := FontFamily familyName: FontFamily defaultFamilyName pointSize: 11]! !
+
+!GeoMapCanvas methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+model
+	^ presenter model! !
+
+!GeoMapCanvas methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+presenter
+	^ presenter! !
+
+!GeoMapCanvas methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+viewScale
+	"Zoom factor in [1,2). Kept in a plain ivar, NOT in the morph location scale, so that
+	externalize:/internalize: stay pure translations and mouse reference points are true local points."
+	^ viewScale ifNil: [1]! !
+
+!GeoMapCanvas methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+viewScale: aNumber
+	viewScale := aNumber.
+	self redrawNeeded! !
+
+!GeoMapCanvas methodsFor: 'updating' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+centerOnModel
+	"The canvas is a fixed-size viewport at 0@0; centering is done via the model center"
+	self morphPosition: 0 @ 0! !
+
+!GeoMapCanvas methodsFor: 'updating' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+fitToContainer
+	"The canvas is a viewport: it always has the size of its container (the view was resized)"
+	| c |
+	c := self container.
+	c ifNotNil: [self morphExtent ~= c morphExtent ifTrue: [self morphExtent: c morphExtent]]! !
+
+!GeoMapCanvas methodsFor: 'updating' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+updateCanvas
+	"The canvas is a viewport: fixed size (the container's), never the huge world size"
+	self container ifNotNil: [self morphExtent: self container morphExtent].
+	self viewScale: 1.
+	self centerOnModel! !
+
+!GeoMapCanvas methodsFor: 'updating' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+updateColor
+	self redrawNeeded! !
+
+!GeoMapCanvas methodsFor: 'updating' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+updateWidth
+	! !
+
+!GeoMapCanvas methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+scaledTile: aForm size: tileSize
+	"Answer aForm magnified to tileSize @ tileSize. Magnified forms are cached per tile;
+	the cache is dropped whenever the canvas scale changes (zoom), so tiles stay crisp."
+	cacheScale = self viewScale ifFalse: [
+		cacheScale := self viewScale.
+		scaledTileCache := nil].
+	^ (scaledTileCache ifNil: [scaledTileCache := Dictionary new])
+		at: aForm
+		ifAbsentPut: [aForm magnify: aForm boundingBox to: tileSize @ tileSize smoothing: 2]! !
+
+!GeoMapCanvas methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+tileAtZoom: z x: x y: y
+	| url |
+	url := GeoMapLayer tileUrlForLayer: (presenter model layer) zoom: z x: x y: y.
+	^ url ifNil: [nil] ifNotNil: [GeoMapService tileAtUrl: url]! !
+
+!GeoMapCanvas methodsFor: 'drawing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+drawOn: aCanvas
+	"Viewport drawing: the canvas is fixed-size at 0@0. A world point w (pixels at the current
+	zoom) is drawn at local (w - topLeftWorld) * scale. Only the tiles intersecting localBounds
+	are drawn. Tiles are magnified by scale, never shrunk (scale stays in [1,2)), so they stay crisp."
+	| z n scale cw topLeft tx0 ty0 tx1 ty1 tileSize |
+	z := presenter model zoom.
+	n := 2 raisedTo: z.
+	scale := self viewScale.
+	cw := presenter model projectCenter.
+	aCanvas fillRectangle: self localBounds color: (Color r: 0.62 g: 0.78 b: 0.92).
+	"world rectangle visible through the viewport"
+	topLeft := cw - (self morphExtent / (2 * scale)).
+	tx0 := (topLeft x / 256) floor max: 0.
+	ty0 := (topLeft y / 256) floor max: 0.
+	tx1 := (((topLeft x + (self morphExtent x / scale) - 1) / 256) floor) min: n - 1.
+	ty1 := (((topLeft y + (self morphExtent y / scale) - 1) / 256) floor) min: n - 1.
+	tileSize := (256 * scale) ceiling.
+	tx0 to: tx1 do: [:tx |
+		ty0 to: ty1 do: [:ty |
+			| form scaled pos |
+			form := self tileAtZoom: z x: tx y: ty.
+			form ifNotNil: [
+				scaled := self scaledTile: form size: tileSize.
+				pos := (((tx * 256 - topLeft x) * scale) floor) @ (((ty * 256 - topLeft y) * scale) floor).
+				aCanvas image: scaled at: pos sourceRect: scaled boundingBox]]].
+	"title"
+	aCanvas drawString: (presenter model title) asUppercase
+		atCenterX: self morphExtent x // 2 @ 10
+		font: self titleFont
+		color: Color black.
+	"place markers (constant on-screen size)"
+	(presenter model places) do: [:place |
+		place hasCoordinates ifTrue: [
+			| p |
+			p := (((presenter model) project: place) - cw) * scale + (self morphExtent / 2).
+			aCanvas ellipseCenter: p radius: 8 borderWidth: 1 borderColor: Color black fillColor: Color black.
+			aCanvas ellipseCenter: p radius: 6 borderWidth: 0 borderColor: Color red fillColor: Color red.
+			aCanvas drawString: place name
+				at: p + (10 @ -8)
+				font: self markerFont
+				color: Color black]]! !
+
+!GeoMapCanvas methodsFor: 'events' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+mouseMove: event localPosition: localPosition
+	"Drag pans the map (via the model center), the canvas itself never moves"
+	| pos |
+	event mouseButton1Pressed not ifTrue: [^ self].
+	pos := localPosition.
+	prevPosition ifNotNil: [
+		presenter panByLocalDelta: pos - prevPosition].
+	prevPosition := pos! !
+
+!GeoMapCanvas methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+initialize
+	super initialize.
+	self morphExtent: 700 @ 500! !
+
+!GeoMapScaleBar methodsFor: 'drawing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+drawOn: aCanvas
+	| view model canvas scale metersPerPixelScreen lengths chosen width label font attribution |
+	view := self owner.
+	view ifNil: [^ self].
+	model := view presenter model.
+	canvas := view canvas.
+	scale := canvas viewScale.
+	metersPerPixelScreen := model metersPerPixel / scale.
+	lengths := #(5 10 20 50 100 200 500 1000 2000 5000 10000 20000 50000 100000 200000).
+	chosen := lengths reverse
+		detect: [:m | (m / metersPerPixelScreen) between: 40 and: 130]
+		ifNone: [100].
+	width := chosen / metersPerPixelScreen.
+	label := chosen >= 1000
+		ifTrue: [(chosen / 1000) printString, ' km']
+		ifFalse: [chosen printString, ' m'].
+	font := FontFamily familyName: FontFamily defaultFamilyName pointSize: 10.
+	attribution := GeoMapLayer attributionFor: model layer.
+	"background"
+	aCanvas fillRectangle: self localBounds color: (Color white alpha: 0.8).
+	aCanvas frameRectangle: self localBounds borderWidth: 1 color: (Color black alpha: 0.5).
+	"the bar"
+	aCanvas fillRectangle: (6 @ (self morphExtent y - 17) corner: (6 + width) @ (self morphExtent y - 10)) color: Color black.
+	"labels"
+	aCanvas drawString: label
+		at: (6 + width + 5) @ (self morphExtent y - 23)
+		font: font
+		color: Color black.
+	attribution ifNotNil: [
+		aCanvas drawString: attribution
+			at: 6 @ 4
+			font: (FontFamily familyName: FontFamily defaultFamilyName pointSize: 8)
+			color: (Color black alpha: 0.7)]! !
+
+!GeoMapScaleBar methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+initialize
+	super initialize.
+	self morphExtent: 310 @ 36! !
+
+!GeoMapView methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+scaleBar
+	^ scaleBar! !
+
+!GeoMapView methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+installView
+	canvas := GeoMapCanvas new presenter: presenter.
+	self installViewWith: #(zWheel xWheel yWheel).
+	scaleBar := GeoMapScaleBar new.
+	self addMorph: scaleBar
+		layoutSpec: (LayoutEdgesSpec
+			tlEdgesWeight: 0@1 offset: 10 @ -46
+			brEdgesWeight: 0@1 offset: 320 @ -10)! !
+
+!GeoMapView methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+noteNewOwner: aMorph
+	UISupervisor whenUIinSafeState: [
+		canvas updateCanvas.
+		presenter fitToPlaces]! !
+
+!GeoMapView methodsFor: 'layout' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+layoutSubmorphs
+	"The view was resized: after laying out the submorphs, the canvas viewport takes the new container size"
+	super layoutSubmorphs.
+	canvas ifNotNil: [canvas fitToContainer]! !
+GeoMapLayer initialize!
