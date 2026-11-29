@@ -1,4 +1,4 @@
-'From Cuis7.9 [latest update: #8395] on 29 November 2026 at 12:08:04 am'!
+'From Cuis7.9 [latest update: #8395] on 29 November 2026 at 11:48:15 am'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
 !provides: 'DKM-Geo-Map' '1.0.0'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
@@ -80,7 +80,7 @@ GeoMapScaleBar class
 
 !classDefinition: #GeoMapView category: #'DKM-Geo-Map'!
 DKMCanvasView subclass: #GeoMapView
-	instanceVariableNames: 'scaleBar'
+	instanceVariableNames: 'scaleBar opened'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'DKM-Geo-Map'!
@@ -802,9 +802,16 @@ installView
 
 !GeoMapView methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 noteNewOwner: aMorph
+	"First time in a world: size the viewport and auto-fit to the places.
+	On later re-attachments (the view is moved around), keep the current zoom and
+	centering: only re-sync the canvas size with its container."
 	UISupervisor whenUIinSafeState: [
-		canvas updateCanvas.
-		presenter fitToPlaces]! !
+		(opened == true)
+			ifTrue: [canvas fitToContainer]
+			ifFalse: [
+				opened := true.
+				canvas updateCanvas.
+				presenter fitToPlaces]]! !
 
 !GeoMapView methodsFor: 'layout' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 layoutSubmorphs
