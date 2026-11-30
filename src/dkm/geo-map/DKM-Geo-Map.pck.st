@@ -1,8 +1,9 @@
-'From Cuis7.9 [latest update: #8395] on 29 November 2026 at 11:48:15 am'!
+'From Cuis7.9 [latest update: #8395] on 29 November 2026 at 8:38:38 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.0.0'!
+!provides: 'DKM-Geo-Map' '1.0.1'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
+!requires: 'WebClient' '1.39.0' '1.*.*'!
 !requires: 'JSON' '1.0.0' '1.*.*'!
 SystemOrganization addCategory: #'DKM-Geo-Map-Test'!
 SystemOrganization addCategory: #'DKM-Geo-Map'!
@@ -60,7 +61,7 @@ GeoMapModel class
 
 !classDefinition: #GeoMapCanvas category: #'DKM-Geo-Map'!
 DKMCanvas subclass: #GeoMapCanvas
-	instanceVariableNames: 'markerFont scaledTileCache cacheScale viewScale'
+	instanceVariableNames: 'markerFont scaledTileCache cacheScale viewScale prefetching'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'DKM-Geo-Map'!
@@ -225,7 +226,7 @@ zoomAction: increment at: referencePoint
 	vpExtent := canvas morphExtent.
 	oldScale := canvas viewScale.
 	oldZoom := model zoom.
-	newScale := oldScale - increment.
+	newScale := (oldScale - increment) min: 4 max: 0.125.
 	newZoom := oldZoom.
 	[newScale >= 2 and: [newZoom < self maxZoom]] whileTrue: [
 		newZoom := newZoom + 1.
@@ -471,6 +472,11 @@ named: aName latitude: lat longitude: lon
 		yourself! !
 
 !GeoMapService class methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+cachedTileAtUrl: aUrl
+	"Answer the cached tile Form for aUrl, or nil if not fetched yet. No network access."
+	^ self tileCache at: aUrl ifAbsent: [nil]! !
+
+!GeoMapService class methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 tileCache
 	^ TileCache ifNil: [TileCache := Dictionary new]! !
 
@@ -485,18 +491,28 @@ geocode: aName
 
 !GeoMapService class methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 fetchTile: aUrl
-	| resp content stream |
-	^ [Form fromUrl: aUrl] on: Error do: [
+	"Answer the tile Form in 32 bits per pixel (true color), so that later rescaling
+	(magnify:to:smoothing:) interpolates real RGB values instead of colormap entries"
+	| resp content stream form |
+	form := [Form fromUrl: aUrl] on: Error do: [
 		[resp := WebClient httpGet: aUrl.
 		content := resp content.
 		stream := (content asByteArray) readStream binary.
 		PNGReadWriter formFromStream: stream]
-		on: Error do: [nil]]! !
+		on: Error do: [nil]].
+	form ifNil: [^ nil].
+	form depth = 32 ifTrue: [^ form].
+	^ [form asFormOfDepth: 32] on: Error do: [form]! !
 
 !GeoMapService class methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 tileAtUrl: aUrl
-	"Answer a Form for the tile at aUrl, fetched once and cached. nil on failure"
-	^ self tileCache at: aUrl ifAbsentPut: [self fetchTile: aUrl]! !
+	"Answer a Form for the tile at aUrl, fetched once and cached. nil on failure (not cached,
+	so a failed tile is retried on the next redraw)"
+	^ self tileCache at: aUrl ifAbsent: [
+		| form |
+		form := self fetchTile: aUrl.
+		form ifNotNil: [self tileCache at: aUrl put: form].
+		form]! !
 
 !GeoMapService class methodsFor: 'private' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 httpGet: aUrl
@@ -672,9 +688,23 @@ updateWidth
 	! !
 
 !GeoMapCanvas methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+prefetchTiles: anOrderedCollectionOfUrls
+	"Fetch the missing tiles in a background process, then redraw (only if some tile loaded,
+	so a persistently failing tile does not cause a redraw loop)"
+	(prefetching == true) ifTrue: [^ self].
+	prefetching := true.
+	[ | fetched |
+		fetched := false.
+		anOrderedCollectionOfUrls do: [:u | (GeoMapService tileAtUrl: u) ifNotNil: [fetched := true]].
+		UISupervisor whenUIinSafeState: [
+			prefetching := false.
+			fetched ifTrue: [self redrawNeeded]]
+	] fork! !
+
+!GeoMapCanvas methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 scaledTile: aForm size: tileSize
-	"Answer aForm magnified to tileSize @ tileSize. Magnified forms are cached per tile;
-	the cache is dropped whenever the canvas scale changes (zoom), so tiles stay crisp."
+	"Answer aForm rescaled to tileSize @ tileSize (bilinear smoothing). Rescaled forms are cached
+	per tile; the cache is dropped whenever the canvas scale changes (zoom), so tiles stay sharp."
 	cacheScale = self viewScale ifFalse: [
 		cacheScale := self viewScale.
 		scaledTileCache := nil].
@@ -690,30 +720,41 @@ tileAtZoom: z x: x y: y
 
 !GeoMapCanvas methodsFor: 'drawing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 drawOn: aCanvas
-	"Viewport drawing: the canvas is fixed-size at 0@0. A world point w (pixels at the current
-	zoom) is drawn at local (w - topLeftWorld) * scale. Only the tiles intersecting localBounds
-	are drawn. Tiles are magnified by scale, never shrunk (scale stays in [1,2)), so they stay crisp."
-	| z n scale cw topLeft tx0 ty0 tx1 ty1 tileSize |
+	"Viewport drawing: the canvas is a fixed-size viewport at 0@0. A world point w (pixels at the
+	model zoom) is drawn at local (w - cw) * scale + extent/2. Tiles are drawn from the model zoom
+	level, magnified by scale (bilinear); only when the magnification would exceed 1.5 (near the
+	top of the [1,2) scale range) are tiles taken one OSM level above and shrunk by scale/2, so
+	the rendering stays sharp without fetching 4x tiles at every level. Missing tiles are fetched
+	in a background process (never blocking the drawing)."
+	| z scale cw drawZoom drawScale drawCw n topLeft tx0 ty0 tx1 ty1 tileSize missing |
 	z := presenter model zoom.
-	n := 2 raisedTo: z.
 	scale := self viewScale.
 	cw := presenter model projectCenter.
+	drawZoom := ((scale >= 1.5) and: [z < presenter maxZoom]) ifTrue: [z + 1] ifFalse: [z].
+	drawScale := scale / (2 raisedTo: (drawZoom - z)).
+	drawCw := cw * (2 raisedTo: (drawZoom - z)).
+	n := 2 raisedTo: drawZoom.
 	aCanvas fillRectangle: self localBounds color: (Color r: 0.62 g: 0.78 b: 0.92).
-	"world rectangle visible through the viewport"
-	topLeft := cw - (self morphExtent / (2 * scale)).
+	"world rectangle (drawZoom pixels) visible through the viewport"
+	topLeft := drawCw - (self morphExtent / (2 * drawScale)).
 	tx0 := (topLeft x / 256) floor max: 0.
 	ty0 := (topLeft y / 256) floor max: 0.
-	tx1 := (((topLeft x + (self morphExtent x / scale) - 1) / 256) floor) min: n - 1.
-	ty1 := (((topLeft y + (self morphExtent y / scale) - 1) / 256) floor) min: n - 1.
-	tileSize := (256 * scale) ceiling.
+	tx1 := (((topLeft x + (self morphExtent x / drawScale) - 1) / 256) floor) min: n - 1.
+	ty1 := (((topLeft y + (self morphExtent y / drawScale) - 1) / 256) floor) min: n - 1.
+	tileSize := (256 * drawScale) ceiling max: 1.
+	missing := OrderedCollection new.
 	tx0 to: tx1 do: [:tx |
 		ty0 to: ty1 do: [:ty |
-			| form scaled pos |
-			form := self tileAtZoom: z x: tx y: ty.
-			form ifNotNil: [
-				scaled := self scaledTile: form size: tileSize.
-				pos := (((tx * 256 - topLeft x) * scale) floor) @ (((ty * 256 - topLeft y) * scale) floor).
-				aCanvas image: scaled at: pos sourceRect: scaled boundingBox]]].
+			| url form scaled pos |
+			url := GeoMapLayer tileUrlForLayer: (presenter model layer) zoom: drawZoom x: tx y: ty.
+			form := url ifNil: [nil] ifNotNil: [GeoMapService cachedTileAtUrl: url].
+			form
+				ifNil: [url ifNotNil: [missing add: url]]
+				ifNotNil: [
+					scaled := self scaledTile: form size: tileSize.
+					pos := (((tx * 256 - topLeft x) * drawScale) floor) @ (((ty * 256 - topLeft y) * drawScale) floor).
+					aCanvas image: scaled at: pos sourceRect: scaled boundingBox]]].
+	missing notEmpty ifTrue: [self prefetchTiles: missing].
 	"title"
 	aCanvas drawString: (presenter model title) asUppercase
 		atCenterX: self morphExtent x // 2 @ 10
@@ -755,10 +796,10 @@ drawOn: aCanvas
 	canvas := view canvas.
 	scale := canvas viewScale.
 	metersPerPixelScreen := model metersPerPixel / scale.
-	lengths := #(5 10 20 50 100 200 500 1000 2000 5000 10000 20000 50000 100000 200000).
+	lengths := #(1 2 5 10 20 50 100 200 500 1000 2000 5000 10000 20000 50000 100000 200000 500000 1000000 2000000 5000000 10000000 20000000).
 	chosen := lengths reverse
 		detect: [:m | (m / metersPerPixelScreen) between: 40 and: 130]
-		ifNone: [100].
+		ifNone: [lengths last].
 	width := chosen / metersPerPixelScreen.
 	label := chosen >= 1000
 		ifTrue: [(chosen / 1000) printString, ' km']

@@ -48,6 +48,11 @@ GeoMap title: '...' ::
   superieur/inferieur, le point sous le curseur reste fixe, et la barre
   d'echelle est recalculee.
 - Menu halo (bouton droit sur la vue) : changer de couche
+- Barre d'echelle (coin bas gauche) : la longueur est calculee avec la resolution
+  au sol **au centre de la vue** (latitude du centre). En deplacant la carte le
+  long d'un meridien, la barre varie : c'est la distorsion de la projection Web
+  Mercator (facteur sec(latitude)), conformement voulue — un point pedagogique
+  sur les projections.
 
 ## Classes
 
