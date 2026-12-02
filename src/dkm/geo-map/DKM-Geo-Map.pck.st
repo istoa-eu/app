@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8395] on 29 November 2026 at 8:38:38 pm'!
+'From Cuis7.9 [latest update: #8395] on 2 December 2026 at 9:32:10 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.0.1'!
+!provides: 'DKM-Geo-Map' '1.0.2'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -687,19 +687,21 @@ updateColor
 updateWidth
 	! !
 
-!GeoMapCanvas methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapCanvas methodsFor: 'tiles' stamp: 'Dr. Geo User 2/Dec/2026, 8:30:54 pm (UTC)'!
 prefetchTiles: anOrderedCollectionOfUrls
 	"Fetch the missing tiles in a background process, then redraw (only if some tile loaded,
 	so a persistently failing tile does not cause a redraw loop)"
 	(prefetching == true) ifTrue: [^ self].
 	prefetching := true.
-	[ | fetched |
-		fetched := false.
-		anOrderedCollectionOfUrls do: [:u | (GeoMapService tileAtUrl: u) ifNotNil: [fetched := true]].
-		UISupervisor whenUIinSafeState: [
-			prefetching := false.
-			fetched ifTrue: [self redrawNeeded]]
-	] fork! !
+	[ | fetched | 
+		anOrderedCollectionOfUrls 
+		do: [:u |	
+			fetched := false.
+			 (GeoMapService tileAtUrl: u) ifNotNil: [ fetched := true] ] 
+		separatedBy: [ fetched ifTrue: [self redrawNeeded] ].
+		prefetching := false.
+	self redrawNeeded.
+	 ] fork! !
 
 !GeoMapCanvas methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 scaledTile: aForm size: tileSize
