@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8395] on 2 December 2026 at 9:32:10 pm'!
+'From Cuis7.9 [latest update: #8395] on 5 December 2026 at 7:35:47 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.0.2'!
+!provides: 'DKM-Geo-Map' '1.0.5'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -31,7 +31,7 @@ GeoMapLayer class
 
 !classDefinition: #GeoMapPlace category: #'DKM-Geo-Map'!
 Object subclass: #GeoMapPlace
-	instanceVariableNames: 'name latitude longitude'
+	instanceVariableNames: 'name latitude longitude color description'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'DKM-Geo-Map'!
@@ -51,7 +51,7 @@ GeoMapService class
 
 !classDefinition: #GeoMapModel category: #'DKM-Geo-Map'!
 DKMCanvasModel subclass: #GeoMapModel
-	instanceVariableNames: 'places layer zoom center'
+	instanceVariableNames: 'places layer zoom center markerColor'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'DKM-Geo-Map'!
@@ -61,7 +61,7 @@ GeoMapModel class
 
 !classDefinition: #GeoMapCanvas category: #'DKM-Geo-Map'!
 DKMCanvas subclass: #GeoMapCanvas
-	instanceVariableNames: 'markerFont scaledTileCache cacheScale viewScale prefetching'
+	instanceVariableNames: 'markerFont scaledTileCache cacheScale viewScale prefetching hoveredPlace'
 	classVariableNames: ''
 	poolDictionaries: ''
 	category: 'DKM-Geo-Map'!
@@ -116,12 +116,13 @@ A named place on the map, with latitude and longitude in degrees (may be nil whe
 !GeoMapService commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 Class side services: geocoding place names with Nominatim (OpenStreetMap) and fetching/caching map tiles.!
 
-!GeoMapModel commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapModel commentStamp: 'hlsf 5/Dec/2026, 7:30 pm (UTC)'!
 Model of a geographic map.
 - places: a collection of GeoMapPlace
-- layer: a Symbol designating the tile layer (#urban #topographic #satellite #humanitarian #historical or a custom registered one)
+- layer: a Symbol designating the tile layer (#urban #topographic #satellite #humanitarian, or a custom registered one)
 - zoom: the OSM zoom level (integer)
-- center: latitude@longitude Point at the center of the map, or nil to compute it from the places!
+- center: latitude@longitude Point at the center of the map, or nil to compute it from the places
+- markerColor: the default fill Color of the place marker disks (Color red when unset); each place may override it!
 
 !GeoMapCanvas commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 The canvas where the map is drawn: OSM tiles, place markers and the title. Its extent covers the whole world at the model zoom level (Web Mercator projection, 256 pixels tiles).!
@@ -132,19 +133,48 @@ A widget drawn on top of the view, in its bottom left corner. It draws a scale b
 !GeoMapView commentStamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 The view: a pannable/zoomable canvas plus a scale bar widget in the bottom left corner.!
 
-!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
 addPlace: aName
-	"Geocode the place name with Nominatim, then add it"
-	^ self addPlace: aName at: (GeoMapService geocode: aName)! !
+	"Geocode the place name with Nominatim, then add it with the default marker color"
+	^ self addPlace: aName description: nil! !
 
-!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
 addPlace: aName at: aPoint
 	"aPoint is latitude@longitude in degrees. Use nil when the place could not be geocoded"
+	^ self addPlace: aName at: aPoint description: nil color: nil! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
+addPlace: aName at: aPoint color: aColor
+	^ self addPlace: aName at: aPoint description: nil color: aColor! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
+addPlace: aName at: aPoint description: aDescription
+	"aPoint is latitude@longitude in degrees. aDescription (String or Text) is shown as a balloon when hovering the place name"
+	^ self addPlace: aName at: aPoint description: aDescription color: nil! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
+addPlace: aName at: aPoint description: aDescription color: aColor
+	"aPoint is latitude@longitude in degrees. aDescription (String or Text) is shown as a balloon when hovering the place name. aColor is a Color for the marker disk, or nil to use the map default set with #markerColor:"
 	| place |
-	place := GeoMapPlace named: aName at: aPoint.
+	place := GeoMapPlace named: aName at: aPoint description: aDescription color: aColor.
 	model addPlace: place.
 	self refresh.
 	^ place! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
+addPlace: aName color: aColor
+	"Geocode the place name with Nominatim, then add it with marker disk color aColor"
+	^ self addPlace: aName at: (GeoMapService geocode: aName) description: nil color: aColor! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
+addPlace: aName description: aDescription
+	"Geocode the place name with Nominatim, then add it. aDescription (String or Text) is shown as a balloon when hovering the place name"
+	^ self addPlace: aName at: (GeoMapService geocode: aName) description: aDescription color: nil! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:38 pm (UTC)'!
+addPlace: aName description: aDescription color: aColor
+	"Geocode the place name, then add it with description aDescription (String or Text, shown as balloon on hover) and marker disk color aColor"
+	^ self addPlace: aName at: (GeoMapService geocode: aName) description: aDescription color: aColor! !
 
 !GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 center: aPoint
@@ -160,9 +190,9 @@ centerOn: aName
 	location ifNotNil: [model center: location].
 	^ self! !
 
-!GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 6:22:05 pm (UTC)'!
 layer: aSymbol
-	"Set the tile layer, e.g. #urban #topographic #satellite #humanitarian #historical"
+	"Set the tile layer, e.g. #urban #topographic #satellite #humanitarian, or a custom one registered with #layer:url:attribution:"
 	model layer: aSymbol.
 	self refresh.
 	^ self! !
@@ -172,6 +202,13 @@ layer: aSymbol url: aTemplate attribution: anAttribution
 	"Register a custom tile layer then use it. aTemplate contains {z} {x} {y} placeholders"
 	GeoMapLayer register: aSymbol url: aTemplate attribution: anAttribution.
 	^ self layer: aSymbol! !
+
+!GeoMap methodsFor: 'DSL' stamp: 'Dr. Geo User 5/Dec/2026, 11:17:46 am (UTC)'!
+markerColor: aColor
+	"Set the fill color of the place marker disks, e.g. Color blue. The outer ring of each marker stays black"
+	model markerColor: aColor.
+	self refresh.
+	^ self! !
 
 !GeoMap methodsFor: 'DSL' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 view
@@ -348,42 +385,28 @@ svgIcon
 title
 	^ 'Geo map' translated! !
 
-!GeoMap class methodsFor: 'AI' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMap class methodsFor: 'AI' stamp: 'Dr. Geo User 5/Dec/2026, 6:22:05 pm (UTC)'!
 codeSampleForAI
 	^ '| myMap |
 myMap := GeoMap title: ''Carte de France''.
 myMap
-	layer: #urban;          " tile layer: #urban #topographic #satellite #humanitarian #historical, or a custom one "
+	layer: #urban;          " tile layer: #urban #topographic #satellite #humanitarian, or a custom one registered with layer:url:attribution: "
 	zoom: 6;               " OSM zoom level, integer "
+	markerColor: Color blue;  " default marker disk color, the outer ring stays black "
 	addPlace: ''Paris'';   " geocoded with OpenStreetMap Nominatim "
 	addPlace: ''Lyon'' at: 45.76 @ 4.83;  " or explicit latitude@longitude "
+	addPlace: ''Marseille'' description: ''Port de la Méditerranée'';  " description shown as balloon on hover "
+	addPlace: ''Bordeaux'' at: 44.84 @ -0.58 description: ''Port de la Lune'';  " explicit coordinates + description "
+	addPlace: ''Nantes'' color: Color green;  " geocoded + disk color "
+	addPlace: ''Lille'' description: ''Capitale des Flandres'' color: Color orange;  " geocoded + description + color "
+	addPlace: ''Strasbourg'' at: 48.58 @ 7.75 description: ''Ville européenne'' color: Color purple;  " full form: coordinates + description + color "
 	centerOn: ''France''.
-myMap view'
-! !
+myMap view openInWorld'! !
 
 !GeoMapLayer class methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 initialize
 	Layers := Dictionary new.
 	self registerDefaults! !
-
-!GeoMapLayer class methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
-registerDefaults
-	self
-		register: #urban
-			url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-			attribution: '© OpenStreetMap contributors';
-		register: #topographic
-			url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png'
-			attribution: '© OpenTopoMap (CC-BY-SA)';
-		register: #satellite
-			url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-			attribution: '© Esri, Maxar, Earthstar Geographics';
-		register: #humanitarian
-			url: 'https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'
-			attribution: '© Humanitarian OpenStreetMap Team';
-		register: #historical
-			url: 'https://tiles.openhistoricalmap.org/ohm/{z}/{x}/{y}.png'
-			attribution: '© OpenHistoricalMap contributors'! !
 
 !GeoMapLayer class methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 layers
@@ -414,6 +437,38 @@ tileUrlForLayer: aSymbol zoom: z x: x y: y
 urlTemplateFor: aSymbol
 	^ (self layers at: aSymbol ifAbsent: [^ nil]) first! !
 
+!GeoMapLayer class methodsFor: 'class initialization' stamp: 'Dr. Geo User 5/Dec/2026, 6:14:53 pm (UTC)'!
+registerDefaults
+	self
+		register: #urban
+			url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+			attribution: '© OpenStreetMap contributors';
+		register: #topographic
+			url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png'
+			attribution: '© OpenTopoMap (CC-BY-SA)';
+		register: #satellite
+			url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+			attribution: '© Esri, Maxar, Earthstar Geographics';
+		register: #humanitarian
+			url: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'
+			attribution: '© Humanitarian OpenStreetMap Team'! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'Dr. Geo User 5/Dec/2026, 11:34:07 am (UTC)'!
+color
+	^ color! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'Dr. Geo User 5/Dec/2026, 11:34:07 am (UTC)'!
+color: aColor
+	color := aColor! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'Dr. Geo User 5/Dec/2026, 2:25:20 pm (UTC)'!
+description
+	^ description! !
+
+!GeoMapPlace methodsFor: 'accessing' stamp: 'Dr. Geo User 5/Dec/2026, 2:25:20 pm (UTC)'!
+description: aStringOrText
+	description := aStringOrText! !
+
 !GeoMapPlace methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 latitude
 	^ latitude! !
@@ -442,8 +497,13 @@ name: aString
 hasCoordinates
 	^ latitude notNil and: [longitude notNil]! !
 
-!GeoMapPlace methodsFor: 'printing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapPlace methodsFor: 'printing' stamp: 'Dr. Geo User 5/Dec/2026, 2:25:20 pm (UTC)'!
 balloonText
+	description ifNotNil: [
+		| text |
+		text := (name, String lf, description) asText.
+		text addAttribute: TextEmphasis bold from: 1 to: name size.
+		^ text].
 	self hasCoordinates
 		ifTrue: [^ name, String lf, latitude printString, ' @ ', longitude printString]
 		ifFalse: [^ name, String lf, 'not geocoded' translated]! !
@@ -454,13 +514,24 @@ printOn: aStream
 	self hasCoordinates
 		ifTrue: [aStream nextPutAll: ' ('; print: latitude; nextPut: $@; print: longitude; nextPut: $)]! !
 
-!GeoMapPlace class methodsFor: 'instance creation' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapPlace class methodsFor: 'instance creation' stamp: 'Dr. Geo User 5/Dec/2026, 2:25:20 pm (UTC)'!
 named: aName at: aPoint
 	"aPoint is latitude@longitude in degrees, or nil"
+	^ self named: aName at: aPoint description: nil color: nil! !
+
+!GeoMapPlace class methodsFor: 'instance creation' stamp: 'Dr. Geo User 5/Dec/2026, 2:25:20 pm (UTC)'!
+named: aName at: aPoint color: aColor
+	^ self named: aName at: aPoint description: nil color: aColor! !
+
+!GeoMapPlace class methodsFor: 'instance creation' stamp: 'Dr. Geo User 5/Dec/2026, 2:25:20 pm (UTC)'!
+named: aName at: aPoint description: aDescription color: aColor
+	"aPoint is latitude@longitude in degrees, or nil. aDescription is a String or Text shown as a balloon when hovering the place name, or nil. aColor is the marker disk fill color, or nil for the map default (#markerColor:)"
 	^ self new
 		name: aName;
 		latitude: (aPoint ifNotNil: [aPoint x]);
 		longitude: (aPoint ifNotNil: [aPoint y]);
+		color: aColor;
+		description: aDescription;
 		yourself! !
 
 !GeoMapPlace class methodsFor: 'instance creation' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
@@ -489,36 +560,34 @@ geocode: aName
 	(json isEmptyOrNil or: [(json first isKindOf: Dictionary) not]) ifTrue: [^ nil].
 	^ (json first at: 'lat') asNumber @ (json first at: 'lon') asNumber! !
 
-!GeoMapService class methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapService class methodsFor: 'tiles' stamp: 'Dr. Geo User 5/Dec/2026, 4:54:30 pm (UTC)'!
 fetchTile: aUrl
 	"Answer the tile Form in 32 bits per pixel (true color), so that later rescaling
 	(magnify:to:smoothing:) interpolates real RGB values instead of colormap entries"
-	| resp content stream form |
-	form := [Form fromUrl: aUrl] on: Error do: [
-		[resp := WebClient httpGet: aUrl.
-		content := resp content.
-		stream := (content asByteArray) readStream binary.
-		PNGReadWriter formFromStream: stream]
-		on: Error do: [nil]].
+	| resp stream form |
+	form := [resp := WebClient httpGet: aUrl.
+		stream := (resp content asByteArray) readStream binary.
+		ImageReadWriter formFromStream: stream] on: Error do: [nil].
 	form ifNil: [^ nil].
 	form depth = 32 ifTrue: [^ form].
 	^ [form asFormOfDepth: 32] on: Error do: [form]! !
-
-!GeoMapService class methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
-tileAtUrl: aUrl
-	"Answer a Form for the tile at aUrl, fetched once and cached. nil on failure (not cached,
-	so a failed tile is retried on the next redraw)"
-	^ self tileCache at: aUrl ifAbsent: [
-		| form |
-		form := self fetchTile: aUrl.
-		form ifNotNil: [self tileCache at: aUrl put: form].
-		form]! !
 
 !GeoMapService class methodsFor: 'private' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 httpGet: aUrl
 	| content |
 	content := (WebClient httpGet: aUrl) content.
 	^ content asString! !
+
+!GeoMapService class methodsFor: 'cached forms' stamp: 'Dr. Geo User 5/Dec/2026, 5:41:28 pm (UTC)'!
+tileAtUrl: aUrl
+	"Answer a Form for the tile at aUrl, fetched once and cached. nil on failure (not cached,
+	so a failed tile is retried on the next redraw). A nil cached value (legacy entry) is refetched."
+	| form |
+	form := self tileCache at: aUrl ifAbsent: [nil].
+	form ifNil: [
+		form := self fetchTile: aUrl.
+		form ifNotNil: [self tileCache at: aUrl put: form]].
+	^ form! !
 
 !GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 addPlace: aGeoMapPlace
@@ -542,6 +611,14 @@ layer
 !GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 layer: aSymbol
 	layer := aSymbol! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'Dr. Geo User 5/Dec/2026, 11:08:50 am (UTC)'!
+markerColor
+	^ markerColor ifNil: [Color red]! !
+
+!GeoMapModel methodsFor: 'accessing' stamp: 'Dr. Geo User 5/Dec/2026, 11:08:50 am (UTC)'!
+markerColor: aColor
+	markerColor := aColor! !
 
 !GeoMapModel methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 places
@@ -628,13 +705,14 @@ worldSize
 	"Size in pixels of the whole world at the current zoom (Web Mercator, 256 px tiles)"
 	^ 256 * (2 raisedTo: zoom)! !
 
-!GeoMapModel methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapModel methodsFor: 'initialization' stamp: 'Dr. Geo User 5/Dec/2026, 11:08:50 am (UTC)'!
 initialize
 	super initialize.
 	places := OrderedCollection new.
 	layer := #urban.
 	zoom := 5.
-	center := nil! !
+	center := nil.
+	markerColor := Color red! !
 
 !GeoMapCanvas methodsFor: 'accessing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 markerFont
@@ -687,21 +765,21 @@ updateColor
 updateWidth
 	! !
 
-!GeoMapCanvas methodsFor: 'tiles' stamp: 'Dr. Geo User 2/Dec/2026, 8:30:54 pm (UTC)'!
+!GeoMapCanvas methodsFor: 'tiles' stamp: 'Dr. Geo User 5/Dec/2026, 5:59:42 pm (UTC)'!
 prefetchTiles: anOrderedCollectionOfUrls
 	"Fetch the missing tiles in a background process, then redraw (only if some tile loaded,
-	so a persistently failing tile does not cause a redraw loop)"
+	so a persistently failing tile does not cause a redraw loop). The prefetching flag is
+	always reset (ensure:), so a dying background process cannot block future prefetches."
+	| fetched |
 	(prefetching == true) ifTrue: [^ self].
 	prefetching := true.
-	[ | fetched | 
-		anOrderedCollectionOfUrls 
-		do: [:u |	
+	[ [ anOrderedCollectionOfUrls
+		do: [:u |
 			fetched := false.
-			 (GeoMapService tileAtUrl: u) ifNotNil: [ fetched := true] ] 
-		separatedBy: [ fetched ifTrue: [self redrawNeeded] ].
-		prefetching := false.
-	self redrawNeeded.
-	 ] fork! !
+			(GeoMapService tileAtUrl: u) ifNotNil: [fetched := true] ]
+		separatedBy: [fetched ifTrue: [self redrawNeeded] ] ]
+	ensure: [prefetching := false].
+		self redrawNeeded ] fork! !
 
 !GeoMapCanvas methodsFor: 'tiles' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 scaledTile: aForm size: tileSize
@@ -720,14 +798,8 @@ tileAtZoom: z x: x y: y
 	url := GeoMapLayer tileUrlForLayer: (presenter model layer) zoom: z x: x y: y.
 	^ url ifNil: [nil] ifNotNil: [GeoMapService tileAtUrl: url]! !
 
-!GeoMapCanvas methodsFor: 'drawing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapCanvas methodsFor: 'drawing' stamp: 'Dr. Geo User 5/Dec/2026, 11:34:24 am (UTC)'!
 drawOn: aCanvas
-	"Viewport drawing: the canvas is a fixed-size viewport at 0@0. A world point w (pixels at the
-	model zoom) is drawn at local (w - cw) * scale + extent/2. Tiles are drawn from the model zoom
-	level, magnified by scale (bilinear); only when the magnification would exceed 1.5 (near the
-	top of the [1,2) scale range) are tiles taken one OSM level above and shrunk by scale/2, so
-	the rendering stays sharp without fetching 4x tiles at every level. Missing tiles are fetched
-	in a background process (never blocking the drawing)."
 	| z scale cw drawZoom drawScale drawCw n topLeft tx0 ty0 tx1 ty1 tileSize missing |
 	z := presenter model zoom.
 	scale := self viewScale.
@@ -737,7 +809,6 @@ drawOn: aCanvas
 	drawCw := cw * (2 raisedTo: (drawZoom - z)).
 	n := 2 raisedTo: drawZoom.
 	aCanvas fillRectangle: self localBounds color: (Color r: 0.62 g: 0.78 b: 0.92).
-	"world rectangle (drawZoom pixels) visible through the viewport"
 	topLeft := drawCw - (self morphExtent / (2 * drawScale)).
 	tx0 := (topLeft x / 256) floor max: 0.
 	ty0 := (topLeft y / 256) floor max: 0.
@@ -757,27 +828,33 @@ drawOn: aCanvas
 					pos := (((tx * 256 - topLeft x) * drawScale) floor) @ (((ty * 256 - topLeft y) * drawScale) floor).
 					aCanvas image: scaled at: pos sourceRect: scaled boundingBox]]].
 	missing notEmpty ifTrue: [self prefetchTiles: missing].
-	"title"
 	aCanvas drawString: (presenter model title) asUppercase
 		atCenterX: self morphExtent x // 2 @ 10
 		font: self titleFont
 		color: Color black.
-	"place markers (constant on-screen size)"
 	(presenter model places) do: [:place |
 		place hasCoordinates ifTrue: [
-			| p |
+			| p c |
 			p := (((presenter model) project: place) - cw) * scale + (self morphExtent / 2).
+			c := place color ifNil: [presenter model markerColor].
 			aCanvas ellipseCenter: p radius: 8 borderWidth: 1 borderColor: Color black fillColor: Color black.
-			aCanvas ellipseCenter: p radius: 6 borderWidth: 0 borderColor: Color red fillColor: Color red.
-			aCanvas drawString: place name
-				at: p + (10 @ -8)
-				font: self markerFont
-				color: Color black]]! !
+			aCanvas ellipseCenter: p radius: 6 borderWidth: 0 borderColor: c fillColor: c.
+			self drawPlaceLabel: place name on: aCanvas at: p + (10 @ -8)]]! !
 
-!GeoMapCanvas methodsFor: 'events' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMapCanvas methodsFor: 'drawing' stamp: 'Dr. Geo User 5/Dec/2026, 10:41:22 am (UTC)'!
+drawPlaceLabel: aString on: aCanvas at: aPoint
+	| font rect |
+	font := self markerFont.
+	rect := aPoint extent: ((font widthOfString: aString) ceiling + 4) @ ((font ascent + font descent) ceiling + 2).
+	aCanvas fillRectangle: (rect insetBy: -2) color: (Color white alpha: 0.75).
+	aCanvas drawString: aString at: aPoint font: font color: Color black! !
+
+!GeoMapCanvas methodsFor: 'events' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:44 pm (UTC)'!
 mouseMove: event localPosition: localPosition
-	"Drag pans the map (via the model center), the canvas itself never moves"
+	"Drag pans the map (via the model center), the canvas itself never moves.
+	Also track the place whose name label is under the mouse, to show its balloon."
 	| pos |
+	hoveredPlace := self placeAtLocalPosition: localPosition.
 	event mouseButton1Pressed not ifTrue: [^ self].
 	pos := localPosition.
 	prevPosition ifNotNil: [
@@ -788,6 +865,28 @@ mouseMove: event localPosition: localPosition
 initialize
 	super initialize.
 	self morphExtent: 700 @ 500! !
+
+!GeoMapCanvas methodsFor: 'balloon help' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:44 pm (UTC)'!
+balloonText
+	"Balloon shown when hovering a place name: the place balloonText (bold name + description)"
+	^ hoveredPlace ifNil: [nil] ifNotNil: [:place | place balloonText]! !
+
+!GeoMapCanvas methodsFor: 'balloon help' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:44 pm (UTC)'!
+labelBoundsOf: place
+	"Rectangle in canvas local coordinates of the place name label background, same layout as in drawOn:"
+	| scale cw p font |
+	scale := self viewScale.
+	cw := presenter model projectCenter.
+	p := ((presenter model project: place) - cw) * scale + (self morphExtent / 2).
+	font := self markerFont.
+	^ ((p + (10 @ -8)) extent: ((font widthOfString: place name) ceiling + 4) @ ((font ascent + font descent) ceiling + 2)) insetBy: -2! !
+
+!GeoMapCanvas methodsFor: 'balloon help' stamp: 'Dr. Geo User 5/Dec/2026, 2:37:44 pm (UTC)'!
+placeAtLocalPosition: aPoint
+	"Answer the place whose name label is at aPoint in canvas local coordinates, or nil"
+	^ (presenter model places)
+		detect: [:place | place hasCoordinates and: [(self labelBoundsOf: place) containsPoint: aPoint]]
+		ifNone: [nil]! !
 
 !GeoMapScaleBar methodsFor: 'drawing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 drawOn: aCanvas
