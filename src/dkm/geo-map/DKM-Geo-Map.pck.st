@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8395] on 5 December 2026 at 7:35:47 pm'!
+'From Cuis7.9 [latest update: #8428] on 6 December 2026 at 12:38:42 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.0.5'!
+!provides: 'DKM-Geo-Map' '1.0.6'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -887,6 +887,10 @@ placeAtLocalPosition: aPoint
 	^ (presenter model places)
 		detect: [:place | place hasCoordinates and: [(self labelBoundsOf: place) containsPoint: aPoint]]
 		ifNone: [nil]! !
+
+!GeoMapCanvas methodsFor: 'persistence' stamp: 'Dr. Geo User 6/Dec/2026, 11:12:46 am (UTC)'!
+unsavedAttributes
+	^ #(scaledTileCache)! !
 
 !GeoMapScaleBar methodsFor: 'drawing' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 drawOn: aCanvas

@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8266] on 20 October 2026 at 11:07:30 pm'!
+'From Cuis7.9 [latest update: #8428] on 6 December 2026 at 12:38:57 pm'!
 'Description '!
-!provides: 'DKM-Core' '1.25.0'!
+!provides: 'DKM-Core' '1.25.1'!
 SystemOrganization addCategory: #'DKM-Core'!
 
 
@@ -65,27 +65,27 @@ DKMCanvasView class
 	instanceVariableNames: ''!
 
 
-!DKMPresenter commentStamp: 'hlsf 15/Feb/2026 11:48:14' prior: 0!
+!DKMPresenter commentStamp: 'hlsf 15/Feb/2026 11:48:14'!
 An abstract Presenter each new DKM's presenter must inherit from.
 See class side too.
 
 Implement the class methods pragmaMneu and menu: to add specific entries in the Annotator morph. See Timeline class for an example.!
 
-!DKMCanvasPresenter commentStamp: '<historical>' prior: 0!
+!DKMCanvasPresenter commentStamp: '<historical>'!
 An abstract Presenter for DKM handling a canvas!
 
-!DKMCanvasModel commentStamp: '<historical>' prior: 0!
+!DKMCanvasModel commentStamp: '<historical>'!
 An abstract Model for DKM handling a canvas!
 
-!DKMCanvas commentStamp: '<historical>' prior: 0!
+!DKMCanvas commentStamp: '<historical>'!
 I am canvas to be used with DKM with a canvas view!
 
-!DKMContainer commentStamp: '<historical>' prior: 0!
+!DKMContainer commentStamp: '<historical>'!
 I am a container for a canvas view. 
 The canvas view can be panned or zoomed inside me.
 !
 
-!DKMCanvasView commentStamp: '<historical>' prior: 0!
+!DKMCanvasView commentStamp: '<historical>'!
 An abstract View for DKM handling a canvas
 In this kind of DKM view a canvas can be panned/zoomed around.
 The model is displayed in the canvas view.!
@@ -383,6 +383,15 @@ drawOn: canvas
 !DKMCanvas methodsFor: 'drawing' stamp: 'hlsf 18/Oct/2026, 1:34:56 pm (UTC)'!
 titleFont
 	^ (FontFamily familyName: FontFamily defaultFamilyName pointSize: 16) emphasized: 7! !
+
+!DKMCanvas methodsFor: 'persistence' stamp: 'Dr. Geo User 6/Dec/2026, 11:16:42 am (UTC)'!
+storeDataOn: aDataStream
+" 	Do not save the attributes listed in the array returned 
+	by the #unsavedAttributes method "
+	| backup |
+	backup := self backupThenNilAttributes.
+	super storeDataOn: aDataStream.
+	self restoreAttributes: backup! !
 
 !DKMContainer methodsFor: 'geometry testing' stamp: 'hlsf 29/Sep/2025, 7:35:40 pm (UTC)'!
 clipsSubmorphs
