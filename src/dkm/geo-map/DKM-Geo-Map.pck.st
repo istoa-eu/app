@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8428] on 6 December 2026 at 12:38:42 pm'!
+'From Cuis7.9 [latest update: #8428] on 7 December 2026 at 9:52:45 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.0.6'!
+!provides: 'DKM-Geo-Map' '1.0.7'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -385,7 +385,7 @@ svgIcon
 title
 	^ 'Geo map' translated! !
 
-!GeoMap class methodsFor: 'AI' stamp: 'Dr. Geo User 5/Dec/2026, 6:22:05 pm (UTC)'!
+!GeoMap class methodsFor: 'AI' stamp: 'Dr. Geo User 7/Dec/2026, 8:52:33 pm (UTC)'!
 codeSampleForAI
 	^ '| myMap |
 myMap := GeoMap title: ''Carte de France''.
@@ -401,7 +401,7 @@ myMap
 	addPlace: ''Lille'' description: ''Capitale des Flandres'' color: Color orange;  " geocoded + description + color "
 	addPlace: ''Strasbourg'' at: 48.58 @ 7.75 description: ''Ville européenne'' color: Color purple;  " full form: coordinates + description + color "
 	centerOn: ''France''.
-myMap view openInWorld'! !
+myMap view'! !
 
 !GeoMapLayer class methodsFor: 'initialization' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 initialize
