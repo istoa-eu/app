@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8428] on 7 December 2026 at 9:52:45 pm'!
+'From Cuis7.9 [latest update: #8441] on 14 December 2026 at 11:05:54 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.0.7'!
+!provides: 'DKM-Geo-Map' '1.1.0'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -798,9 +798,27 @@ tileAtZoom: z x: x y: y
 	url := GeoMapLayer tileUrlForLayer: (presenter model layer) zoom: z x: x y: y.
 	^ url ifNil: [nil] ifNotNil: [GeoMapService tileAtUrl: url]! !
 
-!GeoMapCanvas methodsFor: 'drawing' stamp: 'Dr. Geo User 5/Dec/2026, 11:34:24 am (UTC)'!
+!GeoMapCanvas methodsFor: 'drawing' stamp: 'hlsf 14/Dec/2026, 10:02:36 pm (UTC)'!
+drawInfoOn: aCanvas center: cw scale: scale
+	| bounds |
+	aCanvas drawString: (presenter model title) asUppercase
+		atCenterX: self morphExtent x // 2 @ 10
+		font: self titleFont
+		color: Color black.
+	bounds := self fullBoundsInOwner expandBy: 200.
+	(presenter model places) do: [:place |
+		place hasCoordinates ifTrue: [
+			| p c |
+			p := (((presenter model) project: place) - cw) * scale + (self morphExtent / 2).
+			(bounds containsPoint: p) ifTrue: [
+				c := place color ifNil: [presenter model markerColor].
+				aCanvas ellipseCenter: p radius: 8 borderWidth: 1 borderColor: Color black fillColor: Color black.
+				aCanvas ellipseCenter: p radius: 6 borderWidth: 0 borderColor: c fillColor: c.
+				self drawPlaceLabel: place name on: aCanvas at: p + (10 @ -8)]]]! !
+
+!GeoMapCanvas methodsFor: 'drawing' stamp: 'hlsf 14/Dec/2026, 9:58:44 pm (UTC)'!
 drawOn: aCanvas
-	| z scale cw drawZoom drawScale drawCw n topLeft tx0 ty0 tx1 ty1 tileSize missing |
+	| z scale cw drawZoom drawScale drawCw n topLeft t0 t1 tileSize missing |
 	z := presenter model zoom.
 	scale := self viewScale.
 	cw := presenter model projectCenter.
@@ -810,14 +828,12 @@ drawOn: aCanvas
 	n := 2 raisedTo: drawZoom.
 	aCanvas fillRectangle: self localBounds color: (Color r: 0.62 g: 0.78 b: 0.92).
 	topLeft := drawCw - (self morphExtent / (2 * drawScale)).
-	tx0 := (topLeft x / 256) floor max: 0.
-	ty0 := (topLeft y / 256) floor max: 0.
-	tx1 := (((topLeft x + (self morphExtent x / drawScale) - 1) / 256) floor) min: n - 1.
-	ty1 := (((topLeft y + (self morphExtent y / drawScale) - 1) / 256) floor) min: n - 1.
+	t0 := (topLeft / 256) floor max: 0@0.
+	t1 := (((topLeft + (self morphExtent / drawScale) - 1) / 256) floor) min: (n-1) asPoint.	
 	tileSize := (256 * drawScale) ceiling max: 1.
 	missing := OrderedCollection new.
-	tx0 to: tx1 do: [:tx |
-		ty0 to: ty1 do: [:ty |
+	t0 x to: t1 x do: [:tx |
+		t0 y to: t1 y do: [:ty |
 			| url form scaled pos |
 			url := GeoMapLayer tileUrlForLayer: (presenter model layer) zoom: drawZoom x: tx y: ty.
 			form := url ifNil: [nil] ifNotNil: [GeoMapService cachedTileAtUrl: url].
@@ -828,18 +844,7 @@ drawOn: aCanvas
 					pos := (((tx * 256 - topLeft x) * drawScale) floor) @ (((ty * 256 - topLeft y) * drawScale) floor).
 					aCanvas image: scaled at: pos sourceRect: scaled boundingBox]]].
 	missing notEmpty ifTrue: [self prefetchTiles: missing].
-	aCanvas drawString: (presenter model title) asUppercase
-		atCenterX: self morphExtent x // 2 @ 10
-		font: self titleFont
-		color: Color black.
-	(presenter model places) do: [:place |
-		place hasCoordinates ifTrue: [
-			| p c |
-			p := (((presenter model) project: place) - cw) * scale + (self morphExtent / 2).
-			c := place color ifNil: [presenter model markerColor].
-			aCanvas ellipseCenter: p radius: 8 borderWidth: 1 borderColor: Color black fillColor: Color black.
-			aCanvas ellipseCenter: p radius: 6 borderWidth: 0 borderColor: c fillColor: c.
-			self drawPlaceLabel: place name on: aCanvas at: p + (10 @ -8)]]! !
+	self drawInfoOn: aCanvas center: cw scale: scale! !
 
 !GeoMapCanvas methodsFor: 'drawing' stamp: 'Dr. Geo User 5/Dec/2026, 10:41:22 am (UTC)'!
 drawPlaceLabel: aString on: aCanvas at: aPoint
