@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8266] on 18 October 2026 at 4:02:49 pm'!
+'From Cuis7.11 [latest update: #8456] on 25 December 2026 at 9:07:11 pm'!
 'Description '!
-!provides: 'DKM-History-Timeline' '1.26.0'!
+!provides: 'DKM-History-Timeline' '1.27.0'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.17.0' '1.*.*'!
 SystemOrganization addCategory: #'DKM-History-Timeline'!
@@ -87,7 +87,7 @@ TimelineEntryView class
 	instanceVariableNames: ''!
 
 
-!Timeline commentStamp: '<historical>' prior: 0!
+!Timeline commentStamp: '<historical>'!
 Copyright 2025-2026 Hilaire Fernandes
 
 The presenter of the Timeline to handle the controllers and associated callbacks.
@@ -104,28 +104,28 @@ The presenter of the Timeline to handle the controllers and associated callbacks
 	event: 'Spain. Angela Ruiz Robles prototyped the first electronic book device with film rolls.' on: '1949.12.7';
 	view) embeddedInMorphicWindowLabeled: 'History of Book') openInWorld!
 
-!TimelineEntry commentStamp: '<historical>' prior: 0!
+!TimelineEntry commentStamp: '<historical>'!
 A model of an entry in the timeline!
 
-!TimelineGraduation commentStamp: '<historical>' prior: 0!
+!TimelineGraduation commentStamp: '<historical>'!
 A graduation on the timeline. 
 - interval: a duration, the time distance between two consecutive tick on the timeline!
 
-!TimelineModel commentStamp: '<historical>' prior: 0!
+!TimelineModel commentStamp: '<historical>'!
 - entries, a collection of models (timeline entry)
 - temporalGaps: indexes of event with temporal gap with its chronologically previous event!
 
-!TimelineCanvas commentStamp: '<historical>' prior: 0!
+!TimelineCanvas commentStamp: '<historical>'!
 The place where is effectively drawn the timeline. 
 Its extent covers the whole area of the timeline. Therefore it may be larger than its owner or the screen. It is scrolled or zoomed appropriately with two wheel handles.
 !
 
-!TimelineView commentStamp: '<historical>' prior: 0!
+!TimelineView commentStamp: '<historical>'!
 Timeline view, it comes with:
 - two wheels to move and to zoom the timeline
 - a representation of the timeline!
 
-!TimelineEntryView commentStamp: '<historical>' prior: 0!
+!TimelineEntryView commentStamp: '<historical>'!
 A view of a timeline entry.
 - model, a timeline entry
 - date, a label morph
@@ -393,7 +393,7 @@ distance: date1 to: date2
 	^ (date1 - date2 ) days abs * self ppd
 	! !
 
-!TimelineModel methodsFor: 'metrics' stamp: 'hlsf 12/Oct/2025, 10:17:52 am (UTC)'!
+!TimelineModel methodsFor: 'metrics' stamp: 'hlsf 25/Dec/2026, 7:46:31 pm (UTC)'!
 ppd
 " 	pixels per day
 	The density of timeline depends on entry view width and time interval"
@@ -401,7 +401,9 @@ ppd
 	timeInteval := self timeInterval.
 	timeInteval isZero ifTrue: [timeInteval := 1 months].
 	^ ppd ifNil: [
-		ppd := (TimelineEntryView extent x // 2 + 20 / timeInteval days) asFloat min: 0.5 max: 0.001]! !
+		ppd := (TimelineEntryView extent x // 2 + 20 / timeInteval days) asFloat 
+			min: 20 
+			max: 0.001]! !
 
 !TimelineModel methodsFor: 'metrics' stamp: 'hlsf 9/Oct/2025, 8:25:13 am (UTC)'!
 shrinkedAbscissaAt: aDate
@@ -458,20 +460,21 @@ timeInterval
 unshrinkedAbscissaAt: aDate
 	^ ((aDate - entries first date) days * self ppd + (TimelineEntryView extent x / 2)) rounded! !
 
-!TimelineModel methodsFor: 'metrics' stamp: 'hlsf 9/Oct/2025, 8:29:49 am (UTC)'!
+!TimelineModel methodsFor: 'metrics' stamp: 'hlsf 25/Dec/2026, 7:45:54 pm (UTC)'!
 updateGraduation
 	| span |
 	span := self span.
 	span > 10 millenniums ifTrue: [^ graduation interval: 1 millenniums].
 	(span between: 2 millenniums and: 10 millenniums) ifTrue: [^ graduation interval: 200 years].
 	(span between: 200 years and: 2 millenniums) ifTrue: [^ graduation interval: 100 years].
-	(span between: Duration zero and: 200 years) ifTrue: [^ graduation interval: 10 years]! !
+	(span between: 5 years and: 200 years) ifTrue: [^ graduation interval: 10 years].
+	(span between: Duration zero and: 5 years) ifTrue: [^ graduation interval: 1 years]! !
 
-!TimelineModel methodsFor: 'metrics' stamp: 'hlsf 4/Oct/2025, 3:32:46 pm (UTC)'!
+!TimelineModel methodsFor: 'metrics' stamp: 'hlsf 25/Dec/2026, 7:46:03 pm (UTC)'!
 updateSubGraduation
 	| timeInterval |
 	timeInterval := self timeInterval.
-	timeInterval <= 1 years ifTrue: [^ subGraduation interval: 1 years].
+	timeInterval <= 1 years ifTrue: [^ subGraduation interval: 1 months].
 	(timeInterval between: 1 years and: 100 years) ifTrue: [^ subGraduation interval: 10 years ].
 	(timeInterval between: 100 years and: 1 millenniums ) ifTrue: [^ subGraduation interval: 50 years].
 	(timeInterval between: 1 millenniums and: 10 millenniums ) ifTrue: [^ subGraduation interval: 2 millenniums ].! !
