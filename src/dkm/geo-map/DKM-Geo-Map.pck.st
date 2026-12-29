@@ -1,6 +1,6 @@
-'From Cuis7.11 [latest update: #8456] on 29 December 2026 at 11:43:09 am'!
+'From Cuis7.11 [latest update: #8456] on 29 December 2026 at 12:36:01 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.1.1'!
+!provides: 'DKM-Geo-Map' '1.1.2'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -341,16 +341,18 @@ useTopographicLayer
 useUrbanLayer
 	self layer: #urban! !
 
-!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 29/Dec/2026, 11:35:07 am (UTC)'!
 codeSample
-	^ 'GeoMap title: ''Carte de France'' ::
+	^ 'GeoMap title: ''Carte de Suisse'' ::
 	layer: #topographic;
-	addPlace: ''Paris'';
-	addPlace: ''Lyon'';
-	addPlace: ''Marseille'';
-	addPlace: ''Bordeaux'' at: 44.84 @ -0.58;
-	view
-"At opening, the map automatically fits all the places in the view."'! !
+	addPlace: ''Geneve'';
+	addPlace: ''Neuchatel'';
+	addPlace: ''Berne'' color: Color yellow;
+	addPlace: ''Basel'';
+	addPlace: ''Lugano'';
+	addPlace: ''Zurich'';
+	view'
+"At opening, the map automatically fits all the places in the view."! !
 
 !GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 description
