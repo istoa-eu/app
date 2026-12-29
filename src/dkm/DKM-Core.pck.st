@@ -1,6 +1,7 @@
-'From Cuis7.9 [latest update: #8428] on 6 December 2026 at 12:38:57 pm'!
+'From Cuis7.11 [latest update: #8456] on 29 December 2026 at 11:42:57 am'!
 'Description '!
-!provides: 'DKM-Core' '1.25.1'!
+!provides: 'DKM-Core' '1.25.2'!
+!requires: 'DyboTheme' '1.0.3' '1.*.*'!
 SystemOrganization addCategory: #'DKM-Core'!
 
 
@@ -468,11 +469,11 @@ initialize
 installView
 	self subclassResponsibility ! !
 
-!DKMCanvasView methodsFor: 'initialization' stamp: 'hlsf 14/Oct/2026, 7:37:52 pm (UTC)'!
+!DKMCanvasView methodsFor: 'initialization' stamp: 'hlsf 29/Dec/2026, 10:37:53 am (UTC)'!
 installViewWith: widgets
 	| wHeight wWidth |
-	wHeight := Theme current wheelHeight rounded.
-	wWidth := Theme current wheelWidth rounded.
+	wHeight := Theme current dyboWheelLength.
+	wWidth := Theme current dyboWheelThickness rounded.
 	self addMorph: (DKMContainer for: canvas)
 		layoutSpec: (LayoutEdgesSpec 
 			tlEdgesWeight: 0@0 offset: 0@0 

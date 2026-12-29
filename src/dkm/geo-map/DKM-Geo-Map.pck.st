@@ -1,6 +1,6 @@
-'From Cuis7.9 [latest update: #8441] on 14 December 2026 at 11:05:54 pm'!
+'From Cuis7.11 [latest update: #8456] on 29 December 2026 at 11:43:09 am'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.1.0'!
+!provides: 'DKM-Geo-Map' '1.1.1'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -564,8 +564,11 @@ geocode: aName
 fetchTile: aUrl
 	"Answer the tile Form in 32 bits per pixel (true color), so that later rescaling
 	(magnify:to:smoothing:) interpolates real RGB values instead of colormap entries"
-	| resp stream form |
-	form := [resp := WebClient httpGet: aUrl.
+	| client resp stream form |
+	form := [
+		client := WebClient new.
+		client timeout: 5.
+		resp := client httpGet: aUrl.
 		stream := (resp content asByteArray) readStream binary.
 		ImageReadWriter formFromStream: stream] on: Error do: [nil].
 	form ifNil: [^ nil].
@@ -574,8 +577,10 @@ fetchTile: aUrl
 
 !GeoMapService class methodsFor: 'private' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 httpGet: aUrl
-	| content |
-	content := (WebClient httpGet: aUrl) content.
+	| client content |
+	client := WebClient new.
+	client timeout: 5.
+	content := (client httpGet: aUrl) content.
 	^ content asString! !
 
 !GeoMapService class methodsFor: 'cached forms' stamp: 'Dr. Geo User 5/Dec/2026, 5:41:28 pm (UTC)'!
