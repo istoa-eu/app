@@ -1,6 +1,6 @@
-'From Cuis7.11 [latest update: #8456] on 29 December 2026 at 12:36:01 pm'!
+'From Cuis7.11 [latest update: #8456] on 29 December 2026 at 4:46:13 pm'!
 'Description A DKM to display a geographic map of a zone with named places, rendered with OpenStreetMap tiles.'!
-!provides: 'DKM-Geo-Map' '1.1.2'!
+!provides: 'DKM-Geo-Map' '1.1.3'!
 !requires: 'UI-Widgets' '1.75.0' '1.*.*'!
 !requires: 'DKM-Core' '1.25.0' '1.*.*'!
 !requires: 'WebClient' '1.39.0' '1.*.*'!
@@ -341,11 +341,11 @@ useTopographicLayer
 useUrbanLayer
 	self layer: #urban! !
 
-!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 29/Dec/2026, 11:35:07 am (UTC)'!
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 29/Dec/2026, 2:53:01 pm (UTC)'!
 codeSample
 	^ 'GeoMap title: ''Carte de Suisse'' ::
 	layer: #topographic;
-	addPlace: ''Geneve'';
+	addPlace: ''Genève'';
 	addPlace: ''Neuchatel'';
 	addPlace: ''Berne'' color: Color yellow;
 	addPlace: ''Basel'';
@@ -379,9 +379,9 @@ menu: menuBuilder
 pragmaMenu
 	^ #geoMap! !
 
-!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
+!GeoMap class methodsFor: 'DKM' stamp: 'hlsf 29/Dec/2026, 2:57:42 pm (UTC)'!
 svgIcon
-	^ '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M192 0C86 0 0 86 0 192c0 77.4 27 99 172.3 309.7 9.5 13.8 29.9 13.8 39.4 0C357 291 384 269.4 384 192 384 86 298 0 192 0zm0 272c-44.2 0-80-35.8-80-80s35.8-80 80-80 80 35.8 80 80-35.8 80-80 80z"/></svg>'! !
+	^ '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M192 0C86 0 0 86 0 192c0 77.4 27 99 172.3 309.7 9.5 13.8 29.9 13.8 39.4 0C357 291 384 269.4 384 192 384 86 298 0 192 0zm0 272c-44.2 0-80-35.8-80-80s35.8-80 80-80 80 35.8 80 80-35.8 80-80 80z"/></svg>'! !
 
 !GeoMap class methodsFor: 'DKM' stamp: 'hlsf 3/Dec/2026, 10:00:00 am (UTC)'!
 title
