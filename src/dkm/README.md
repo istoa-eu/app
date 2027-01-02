@@ -15,10 +15,10 @@ development environment.
 ## Licenses
 
 * A financed DKM is released under the
-  [LGPL](https://www.gnu.org/licenses/lgpl-3.0-standalone.html) terms.
+  [GPL](https://www.gnu.org/licenses/gpl-3.0-standalone.html) terms.
 
-* A DKM not yet fully financed is released under the creative commons
-  [BY-NC-ND](https://creativecommons.org/licenses/by-nc-nd/4.0/) terms.
+* A DKM not entirely financed is released under its own proprietary
+  interim license.
 
 Learn more how to help financing DKM at the [iStoa web
 page](http://www.istoa.eu/support-us/).
