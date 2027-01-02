@@ -14,6 +14,8 @@ development environment.
 
 ## Licenses
 
+* Each DKM comes with its license, be sure to read it.
+
 * A financed DKM is released under the
   [GPL](https://www.gnu.org/licenses/gpl-3.0-standalone.html) terms.
 
