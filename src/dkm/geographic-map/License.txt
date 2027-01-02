@@ -1,0 +1,51 @@
+DKM-GEO-MAP INTERIM PROPRIETARY LICENSE AGREEMENT
+
+Copyright (c) 2023-2026 Hilaire Fernandes. All rights reserved.
+
+IMPORTANT: PLEASE READ THIS AGREEMENT CAREFULLY BEFORE DOWNLOADING, INSTALLING,
+OR USING THE DKM-GEO-MAP DYNAMIC KNOWLEDGE MODEL ("DKM").
+
+1. OVERVIEW AND INTENT
+DKM-Geo-Map is currently distributed under this Interim License during its early
+funding and development phase. The copyright holder intends to re-license
+DKM-Geo-Map under the GNU General Public License version 3 (GPLv3) or later once
+sufficient project funding or institutional support is secured. Until such time,
+this DKM is subject to the restrictive terms below.
+
+This DKM provides a geographic map system for displaying zones with named places,
+rendered using OpenStreetMap tiles. It supports map layers, geolocated places with
+descriptions and colors, tile caching, and interactive navigation for educational
+and exploratory geographic visualization.
+
+2. GRANT OF LICENSE
+Subject to the terms of this Agreement, the Copyright Holder grants you a
+non-exclusive, non-transferable, limited license to install and run ONE (1) copy
+of DKM-Geo-Map solely for personal, non-commercial evaluation and use by a single
+individual user.
+
+3. RESTRICTIONS
+You expressly agree NOT to:
+  a. Modify, adapt, translate the Smalltalk source, or create
+     derivative works based on DKM-Geo-Map.
+  b. Distribute, lease, rent, sell, sublicense, host, or commercially exploit
+     DKM-Geo-Map or any of its constituent parts.
+  c. Reverse engineer, decompile, or disassemble DKM-Geo-Map, except to the
+     extent that applicable law expressly permits despite this limitation.
+  d. Deploy DKM-Geo-Map across a network for simultaneous use by multiple users
+     without an explicit institution-level testing agreement from the author.
+
+4. DYNAMIC KNOWLEDGE MODELS (DKMs) & USER CONTENT
+Custom map layers, place collections, annotations, hand-written notes, and standalone
+user-authored Dynamic Knowledge Models created using DKM-Geo-Map remain the property
+of the user. However, any modifications to the core DKM-Geo-Map application structure
+or underlying Smalltalk engine remain governed by Section 3.
+
+5. DISCLAIMER OF WARRANTY
+DKM-GEO-MAP IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY.
+
+6. TERMINATION
+This license is effective until terminated. Your rights under this license will
+terminate automatically without notice if you fail to comply with any of its terms.
